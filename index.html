@@ -67,6 +67,10 @@ section[data-v]{display:none}section[data-v].on{display:block}
 .irr{grid-template-columns:repeat(4,minmax(0,1fr))}
 .irr button{background:var(--card);border:1px solid var(--line);opacity:1;font-weight:600}
 .irr button.sel{background:var(--ink);color:var(--bg)}
+.night{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.night li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:end}
+.night .ic{width:34px;height:46px;display:grid;place-items:center;font-size:20px;color:var(--acc)}
+.night .fld input{max-width:220px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 @media(max-width:460px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid3>:last-child{grid-column:1/-1}}
 .fld input,.fld textarea,.fld select{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);min-height:46px}
@@ -88,12 +92,16 @@ section[data-v]{display:none}section[data-v].on{display:block}
     <div class="ends"><span>molto giù</span><span>come al solito</span><span>molto su</span></div>
   </div>
   <div class="card">
-    <div class="grid3">
-      <div class="fld"><label for="sonno">Ore di sonno</label><input id="sonno" inputmode="decimal" placeholder="es. 6,5" autocomplete="off"></div>
-      <div class="fld"><label for="sveglia">Sveglia</label><input id="sveglia" type="time"></div>
-      <div class="fld"><label for="lavoro">Ore lavoro/studio</label><input id="lavoro" inputmode="decimal" placeholder="es. 8" autocomplete="off"></div>
-    </div>
-    <p class="hint">Il sonno è quello della notte precedente.</p>
+    <span class="lab">La notte</span>
+    <p class="hint" id="nighthint" style="margin:0 0 12px"></p>
+    <ol class="night">
+      <li><span class="ic" aria-hidden="true">☾</span><div class="fld"><label for="letto" id="l_letto">Ieri sera è andata a letto alle</label><input id="letto" type="time"></div></li>
+      <li><span class="ic" aria-hidden="true">☀</span><div class="fld"><label for="sveglia" id="l_sveglia">Stamattina si è alzata alle</label><input id="sveglia" type="time"></div></li>
+      <li><span class="ic" aria-hidden="true">≈</span><div class="fld"><label for="sonno" id="l_sonno">In tutto ha dormito circa (ore)</label><input id="sonno" inputmode="decimal" placeholder="es. 6,5" autocomplete="off"></div></li>
+    </ol>
+  </div>
+  <div class="card">
+    <div class="fld" style="max-width:300px"><label for="lavoro" id="l_lavoro">Ore di lavoro e studio della giornata</label><input id="lavoro" inputmode="decimal" placeholder="es. 8" autocomplete="off"></div>
   </div>
   <div class="card">
     <span class="lab">Irritabilità</span>
@@ -228,8 +236,7 @@ pre#copybox{white-space:pre-wrap;max-height:200px;overflow:auto;font-size:12px;b
     <p>Ogni sera, in 2 minuti, compili la pagina «Oggi». Anche una giornata compilata a metà va benissimo. Si salva da sola.</p>
     <ul>
       <li><b>Umore</b>: −3 molto giù · −2 giù · −1 un po' giù · 0 come sto di solito · +1 un po' su · +2 su · +3 molto su</li>
-      <li><b>Ore di sonno</b>: quante ore ha dormito la notte precedente (es. 6,5)</li>
-      <li><b>Sveglia</b>: a che ora si è alzata (es. 07:30)</li>
+      <li><b>La notte</b>: si riferisce sempre alla notte appena passata, quella tra ieri e oggi. La sera scrive a che ora è andata a letto <i>ieri sera</i>, a che ora si è alzata <i>stamattina</i> e quante ore ha dormito in tutto, più o meno (es. 6,5).</li>
       <li><b>Ore lavoro/studio</b>: ore totali della giornata</li>
       <li><b>Irritabilità</b>: 0 per niente · 1 un po' · 2 parecchio · 3 molto</li>
       <li><b>Sensazioni nel corpo</b>: dove, com'erano. Se non ce ne sono, lasci vuoto.</li>
@@ -329,6 +336,13 @@ function loadDay(){
   $('next').disabled=cur>=t;
   document.querySelectorAll('#mood button').forEach(b=>{const s=d.umore!=null&&+b.dataset.v===d.umore;b.classList.toggle('sel',s);b.setAttribute('aria-pressed',s)});
   document.querySelectorAll('#irr button').forEach(b=>{const s=d.irr!=null&&+b.dataset.v===d.irr;b.classList.toggle('sel',s);b.setAttribute('aria-pressed',s)});
+  const pv=addDays(cur,-1),isT=cur===t;
+  $('nighthint').textContent='La notte tra '+fmtLong(pv)+' e '+fmtLong(cur)+'.';
+  $('l_letto').textContent=(isT?'Ieri sera':'La sera di '+fmtLong(pv))+' è andata a letto alle';
+  $('l_sveglia').textContent=(isT?'Stamattina':'La mattina di '+fmtLong(cur))+' si è alzata alle';
+  $('l_sonno').textContent='In tutto, quella notte ha dormito circa (ore)';
+  $('l_lavoro').textContent='Ore di lavoro e studio '+(isT?'di oggi':'di '+fmtLong(cur));
+  $('letto').value=d.letto||'';
   $('sonno').value=itNum(d.sonno);$('sveglia').value=d.sveglia||'';$('lavoro').value=itNum(d.lavoro);
   $('sens').value=d.sens||'';$('note').value=d.note||'';
   $('saved').textContent=d.ts?'Salvato '+new Date(d.ts).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
@@ -350,6 +364,7 @@ function numField(id,f,max){
 }
 numField('sonno','sonno',24);numField('lavoro','lavoro',24);
 $('sveglia').addEventListener('change',()=>setField('sveglia',$('sveglia').value));
+$('letto').addEventListener('change',()=>setField('letto',$('letto').value));
 ['sens','note'].forEach(id=>$(id).addEventListener('input',()=>setField(id,$(id).value.trim()?$(id).value:null)));
 $('prev').onclick=()=>{cur=addDays(cur,-1);loadDay()};
 $('next').onclick=()=>{if(cur<todayKey()){cur=addDays(cur,1);loadDay()}};
@@ -420,7 +435,7 @@ function renderTrend(){
   $('stats').innerHTML=`<div><b>${f.length}/${ks.length}</b><span>giorni compilati</span></div><div><b>${as==null?'–':itNum(as.toFixed(1))}</b><span>ore di sonno in media</span></div><div><b>${am==null?'–':sgn(+am.toFixed(1)).replace('.',',')}</b><span>umore medio</span></div>`;
   const all=Object.keys(S.days).filter(k=>ks.includes(k)).sort().reverse();
   $('days').innerHTML=all.length?all.map(k=>{const d=S.days[k],m=d.umore;
-    const meta=[d.sonno!=null?'sonno '+itNum(d.sonno)+' h':'',d.sveglia?'sveglia '+d.sveglia:'',d.lavoro!=null?'lavoro '+itNum(d.lavoro)+' h':'',d.irr!=null?'irritabilità '+d.irr:''].filter(Boolean).join(' · ');
+    const meta=[d.letto?'a letto '+d.letto:'',d.sveglia?'alzata '+d.sveglia:'',d.sonno!=null?'sonno '+itNum(d.sonno)+' h':'',d.lavoro!=null?'lavoro '+itNum(d.lavoro)+' h':'',d.irr!=null?'irritabilità '+d.irr:''].filter(Boolean).join(' · ');
     return `<li data-k="${k}"><div class="chip ${m==null?'none':m<=-2?'dk':''}" style="--c:${m==null?'':MC[m]}">${m==null?'–':sgn(m)}</div><div><strong>${fmtLong(k)}</strong><div class="meta">${esc(meta)}</div>${d.sens?`<div class="tx">Corpo: ${esc(d.sens)}</div>`:''}${d.note?`<div class="tx">${esc(d.note)}</div>`:''}</div></li>`}).join(''):'<li class="hint" style="cursor:default;display:block">Nessun giorno compilato in questo periodo.</li>';
 }
 $('days').onclick=e=>{const li=e.target.closest('li[data-k]');if(!li)return;cur=li.dataset.k;loadDay();tab('oggi')};
@@ -450,7 +465,10 @@ function renderSeduta(){
   if(sl.length){const v=sl.map(([,d])=>d.sonno),mn=sl.reduce((a,b)=>b[1].sonno<a[1].sonno?b:a),mx=sl.reduce((a,b)=>b[1].sonno>a[1].sonno?b:a);
     rows.push(['Sonno',`media ${f1(avg(v))} h<br><span class="hint">minimo ${itNum(mn[1].sonno)} h (${dshort(mn[0])}) · massimo ${itNum(mx[1].sonno)} h (${dshort(mx[0])})</span>`])}
   if(sv.length){const s=[...sv].sort((a,b)=>toMin(a[1].sveglia)-toMin(b[1].sveglia));
-    rows.push(['Sveglia',`dalle ${esc(s[0][1].sveglia)} alle ${esc(s[s.length-1][1].sveglia)}`])}
+    rows.push(['Alzata',`tra le ${esc(s[0][1].sveglia)} e le ${esc(s[s.length-1][1].sveglia)}`])}
+  const lt=D.filter(([,d])=>d.letto);
+  if(lt.length){const bm=x=>{const m=toMin(x);return m<720?m+1440:m};const s=[...lt].sort((a,b)=>bm(a[1].letto)-bm(b[1].letto));
+    rows.push(['A letto',`tra le ${esc(s[0][1].letto)} e le ${esc(s[s.length-1][1].letto)}<br><span class="hint">più tardi: ${esc(s[s.length-1][1].letto)} la sera di ${dshort(addDays(s[s.length-1][0],-1))}</span>`])}
   if(lv.length)rows.push(['Lavoro/studio',`media ${f1(avg(lv))} h al giorno · massimo ${itNum(Math.max(...lv))} h`]);
   if(ir.length){const hi=ir.filter(([,d])=>d.irr>=2);rows.push(['Irritabilità',hi.length?`parecchia o molta in ${hi.length} giorni (${hi.map(([k])=>dshort(k)).join(', ')})`:'mai oltre «un po\''+'»'])}
   $('kv').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
@@ -477,8 +495,8 @@ $('bk').onclick=async()=>{
 };
 const csvCell=v=>{v=v==null?'':String(v);return /[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 $('csv').onclick=async()=>{
-  const rows=[['Data','Giorno','Umore (-3/+3)','Ore di sonno','Sveglia','Ore lavoro/studio','Irritabilità (0-3)','Sensazioni somatiche','Note / eventi']];
-  Object.keys(S.days).sort().forEach(k=>{const d=S.days[k];rows.push([fmtShort(k),GG[parseKey(k).getDay()],d.umore??'',itNum(d.sonno),d.sveglia||'',itNum(d.lavoro),d.irr??'',d.sens||'',d.note||''])});
+  const rows=[['Data','Giorno','Umore (-3/+3)','A letto (sera prima)','Alzata','Ore di sonno','Ore lavoro/studio','Irritabilità (0-3)','Sensazioni somatiche','Note / eventi']];
+  Object.keys(S.days).sort().forEach(k=>{const d=S.days[k];rows.push([fmtShort(k),GG[parseKey(k).getDay()],d.umore??'',d.letto||'',d.sveglia||'',itNum(d.sonno),itNum(d.lavoro),d.irr??'',d.sens||'',d.note||''])});
   rows.push([]);rows.push(['CESPA']);rows.push(['Data e ora','Contesto','Emozione','Sensazioni (corpo)','Pensieri','Azioni']);
   [...S.cespa].sort((a,b)=>a.when.localeCompare(b.when)).forEach(r=>{const [k,t]=r.when.split('T');rows.push([fmtShort(k)+(t?' '+t:''),r.contesto,r.emozione,r.sensazioni,r.pensieri,r.azioni])});
   await saveFile('Diario umore '+stamp()+'.csv','﻿'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n'),'text/csv');

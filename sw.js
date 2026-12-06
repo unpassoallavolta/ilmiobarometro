@@ -1,5 +1,5 @@
 // Fa funzionare l'app anche senza internet. Non legge né invia i dati del diario.
-const CACHE = 'diario-v2';
+const CACHE = 'diario-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
