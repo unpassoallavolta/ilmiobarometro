@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1b2233">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Diario">
+<title>Diario dell'umore</title>
+<style>
+/* VOICE: calma, clinica ma gentile; poche tinte, molta aria, testo chiaro.
+   IDEA: un taccuino tascabile con un termometro dell'umore che va dal blu (giù) all'ambra (su).
+   PICTURE: la scala dell'umore a sette tasti è il cuore di ogni pagina; il grafico la ripete nel tempo.
+   COLOUR and TYPE: carta bianca, inchiostro blu notte, scala blu→grigio→ambra; solo font di sistema (nessun caricamento esterno, per privacy).
+   LAYOUT: una colonna calma, larga al massimo 640px, schede in basso a portata di pollice. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#11141b);--card:light-dark(#ffffff,#1a1f29);--ink:light-dark(#1b2233,#e8eaf0);--mute:light-dark(#5d6577,#a3aabb);--line:light-dark(#e3e1da,#2c3341);--acc:light-dark(#2f4b9a,#9db4f0);--warn:light-dark(#8a4a12,#f3c46b);--m-3:#2f4b9a;--m-2:#5a78c2;--m-1:#9db1e0;--m0:#bdbdbd;--m1:#f0c35f;--m2:#e6923a;--m3:#cc5a24}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3{line-height:1.15;text-wrap:balance;margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{max-width:640px;margin:0 auto;padding:22px 18px 6px}
+.top h1{font-size:26px;font-weight:650;letter-spacing:-.01em}
+.top p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.lock{display:inline-flex;gap:6px;align-items:center}
+main{max-width:640px;margin:0 auto;padding:8px 18px 24px}
+section[data-v]{display:none}section[data-v].on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+.lab{display:block;font-weight:600;font-size:15px;margin-bottom:8px}
+.hint{color:var(--mute);font-size:13px;margin:6px 0 0}
+.msg{border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0;border:1px solid var(--line);background:var(--card)}
+.msg.warn{border-color:var(--warn);color:var(--warn)}
+</style>
+<header class="top">
+  <h1>Diario dell'umore e dei ritmi</h1>
+  <p class="lock"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Z"/></svg>I dati restano solo su questo telefono</p>
+</header>
+
+<main>
+<div id="sysmsg"></div>
+
+<style>
+.dnav{display:flex;align-items:center;gap:8px}
+.dnav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
+.dnav button:disabled{opacity:.35}
+.dnav .dd{flex:1;text-align:center}
+.dd strong{display:block;font-size:19px}
+.dd input{border:0;background:none;color:var(--mute);font-size:14px;text-align:center}
+.scale{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.scale button{height:56px;border-radius:12px;border:2px solid transparent;background:var(--c);color:#1b2233;font-weight:700;font-size:17px;cursor:pointer;opacity:.45;transition:opacity .15s,transform .15s}
+.scale button.sel{opacity:1;border-color:var(--ink);transform:translateY(-2px)}
+.scale button.dk{color:#fff}
+.ends{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:6px}
+.irr{grid-template-columns:repeat(4,minmax(0,1fr))}
+.irr button{background:var(--card);border:1px solid var(--line);opacity:1;font-weight:600}
+.irr button.sel{background:var(--ink);color:var(--bg)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:460px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid3>:last-child{grid-column:1/-1}}
+.fld input,.fld textarea,.fld select{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);min-height:46px}
+.fld textarea{min-height:84px;resize:vertical}
+.fld label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.saved{color:var(--mute);font-size:13px;text-align:right;min-height:20px;margin-top:4px}
+</style>
+<section data-v="oggi" class="on" aria-label="Oggi">
+  <div class="card">
+    <div class="dnav">
+      <button id="prev" aria-label="Giorno precedente">‹</button>
+      <div class="dd"><strong id="dlabel"></strong><input type="date" id="dpick" aria-label="Scegli il giorno"></div>
+      <button id="next" aria-label="Giorno successivo">›</button>
+    </div>
+  </div>
+  <div class="card">
+    <span class="lab">Umore</span>
+    <div class="scale" id="mood"></div>
+    <div class="ends"><span>molto giù</span><span>come al solito</span><span>molto su</span></div>
+  </div>
+  <div class="card">
+    <div class="grid3">
+      <div class="fld"><label for="sonno">Ore di sonno</label><input id="sonno" inputmode="decimal" placeholder="es. 6,5" autocomplete="off"></div>
+      <div class="fld"><label for="sveglia">Sveglia</label><input id="sveglia" type="time"></div>
+      <div class="fld"><label for="lavoro">Ore lavoro/studio</label><input id="lavoro" inputmode="decimal" placeholder="es. 8" autocomplete="off"></div>
+    </div>
+    <p class="hint">Il sonno è quello della notte precedente.</p>
+  </div>
+  <div class="card">
+    <span class="lab">Irritabilità</span>
+    <div class="scale irr" id="irr"></div>
+    <div class="ends"><span>per niente</span><span>molto</span></div>
+  </div>
+  <div class="card">
+    <div class="fld"><label for="sens">Sensazioni nel corpo</label><textarea id="sens" placeholder="Dove, com'erano. Se non ce ne sono, lasci vuoto."></textarea></div>
+    <div class="fld" style="margin-top:14px"><label for="note">Note / eventi</label><textarea id="note" placeholder="Un evento della giornata o qualcosa che ha notato"></textarea></div>
+  </div>
+  <div class="saved" id="saved" aria-live="polite"></div>
+</section>
+
+<style>
+.btn{min-height:46px;padding:10px 18px;border-radius:12px;border:1px solid var(--acc);background:var(--acc);color:var(--bg);font-weight:600;cursor:pointer}
+.btn.ghost{background:none;color:var(--acc)}
+.btn.danger{background:none;border-color:#b3261e;color:#b3261e}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.clist{list-style:none;margin:0;padding:0}
+.clist li{border-top:1px solid var(--line);padding:14px 0}
+.clist li:first-child{border-top:0}
+.clist dl{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 10px;margin:8px 0 0;font-size:15px}
+.clist dt{color:var(--mute)}
+.clist dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.when{font-weight:650}
+.small{font-size:14px;min-height:40px;padding:6px 12px}
+</style>
+<section data-v="cespa" aria-label="Schede CESPA">
+  <div class="card">
+    <h2 style="font-size:20px">Scheda CESPA</h2>
+    <p class="hint">Quando succede qualcosa di significativo: un cambiamento dell'umore, una sensazione nel corpo, un momento difficile. Non serve ogni giorno.</p>
+    <form id="cform" style="margin-top:14px">
+      <div class="fld"><label for="c_when">Quando</label><input id="c_when" type="datetime-local" required></div>
+      <div class="fld" style="margin-top:12px"><label for="c_cont">Contesto</label><textarea id="c_cont" placeholder="Dove ero, con chi, cosa stava succedendo"></textarea></div>
+      <div class="fld" style="margin-top:12px"><label for="c_emo">Emozione</label><textarea id="c_emo"></textarea></div>
+      <div class="fld" style="margin-top:12px"><label for="c_sens">Sensazioni (corpo)</label><textarea id="c_sens"></textarea></div>
+      <div class="fld" style="margin-top:12px"><label for="c_pens">Pensieri</label><textarea id="c_pens"></textarea></div>
+      <div class="fld" style="margin-top:12px"><label for="c_az">Azioni</label><textarea id="c_az"></textarea></div>
+      <div class="row"><button class="btn" type="submit" id="c_save">Salva scheda</button><button class="btn ghost" type="button" id="c_cancel" hidden>Annulla modifica</button></div>
+    </form>
+  </div>
+  <div class="card"><h3 style="font-size:17px">Schede compilate</h3><ul class="clist" id="clist"></ul></div>
+</section>
+
+<style>
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{min-height:40px;padding:6px 14px;border:0;background:none;cursor:pointer}
+.seg button.sel{background:var(--ink);color:var(--bg)}
+.fig{position:relative;height:300px;margin-top:12px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.stats div{border:1px solid var(--line);border-radius:12px;padding:10px}
+.stats b{display:block;font-size:22px}
+.stats span{color:var(--mute);font-size:13px}
+.days{list-style:none;margin:0;padding:0}
+.days li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;border-top:1px solid var(--line);padding:12px 0;cursor:pointer}
+.days li:first-child{border-top:0}
+.chip{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:700;background:var(--c);color:#1b2233}
+.chip.dk{color:#fff}.chip.none{background:var(--line);color:var(--mute)}
+.days .meta{color:var(--mute);font-size:14px}
+.days .tx{font-size:14px;overflow-wrap:anywhere}
+</style>
+<section data-v="andamento" aria-label="Andamento">
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
+      <h2 style="font-size:20px">Andamento</h2>
+      <div class="seg" id="range"><button data-r="14">2 sett.</button><button data-r="30" class="sel">30 giorni</button><button data-r="90">3 mesi</button></div>
+    </div>
+    <div class="fig"><svg id="chart" role="img" aria-label="Grafico di umore e ore di sonno"></svg></div>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div class="card"><h3 style="font-size:17px">Giorni</h3><p class="hint">Tocchi un giorno per aprirlo e modificarlo.</p><ul class="days" id="days"></ul></div>
+</section>
+
+<style>
+.info h3{font-size:17px;margin:18px 0 6px}.info h3:first-child{margin-top:0}
+.info p,.info li{font-size:15px}
+.info ul{padding-left:20px;margin:6px 0}
+.sos{border:2px solid #b3261e;border-radius:14px;padding:14px;font-size:15px}
+.sos b{color:#b3261e}
+pre#copybox{white-space:pre-wrap;max-height:200px;overflow:auto;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+</style>
+<style>
+.strip{display:grid;gap:3px;margin-top:14px}
+.strip .c{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--mute)}
+.strip .m{width:100%;aspect-ratio:1/1.15;max-height:44px;border-radius:7px;background:var(--c);display:grid;place-items:center;font-weight:700;font-size:12px;color:#1b2233}
+.strip .m.dk{color:#fff}.strip .m.none{background:none;border:1px dashed var(--line);color:var(--mute)}
+.strip .s{font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-top:8px}
+.kv{display:grid;grid-template-columns:9em minmax(0,1fr);gap:8px 12px;margin:0;font-size:15px}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+@media(max-width:420px){.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}}
+.nl{list-style:none;margin:0;padding:0}.nl li{border-top:1px solid var(--line);padding:9px 0;font-size:15px;overflow-wrap:anywhere}.nl li:first-child{border-top:0}
+.nl b{font-weight:650}
+</style>
+<section data-v="seduta" aria-label="Riepilogo per la seduta">
+  <div class="card">
+    <h2 style="font-size:20px">Riepilogo per la seduta</h2>
+    <div class="fld" style="margin-top:12px;max-width:260px"><label for="ls">Dall'ultima seduta del</label><input type="date" id="ls"></div>
+    <div class="strip" id="strip"></div>
+    <div class="legend"><span>In alto: umore</span><span>Sotto: ore di sonno</span></div>
+  </div>
+  <div class="card"><dl class="kv" id="kv"></dl></div>
+  <div class="card"><h3 style="font-size:17px;margin-bottom:6px">Note e sensazioni</h3><ul class="nl" id="snotes"></ul></div>
+  <div class="card"><h3 style="font-size:17px;margin-bottom:6px">Schede CESPA del periodo</h3><ul class="nl" id="scespa"></ul></div>
+  <div class="card"><button class="btn" id="markls">Segna la seduta di oggi</button><p class="hint">Il prossimo riepilogo partirà da oggi.</p></div>
+</section>
+
+<section data-v="info" aria-label="Informazioni e backup">
+  <div class="card sos"><b>Per qualsiasi urgenza</b> scriva alla sua psicoterapeuta o contatti lo psichiatra. <b>In caso di emergenza chiami il 112.</b><br><span class="hint">Il diario non viene letto tra una seduta e l'altra: lo guarderete insieme in seduta.</span></div>
+  <div class="card info" id="howinstall">
+    <h3>Installare l'app sul telefono</h3>
+    <p><b>iPhone (Safari):</b> tocchi il pulsante Condividi (il quadrato con la freccia in su), poi «Aggiungi alla schermata Home».</p>
+    <p><b>Android (Chrome):</b> tocchi i tre puntini in alto a destra, poi «Installa app» o «Aggiungi a schermata Home».</p>
+    <p class="hint">Da quel momento apra il diario sempre dall'icona: funziona anche senza internet e i dati sono conservati in modo più stabile.</p>
+  </div>
+  <div class="card">
+    <h2 style="font-size:20px">Backup ed esportazione</h2>
+    <p class="hint" id="lastbk"></p>
+    <div class="row">
+      <button class="btn" id="bk">Scarica backup completo</button>
+      <button class="btn ghost" id="csv">Esporta per Excel (CSV)</button>
+    </div>
+    <div class="row">
+      <label class="btn ghost" for="imp" style="display:inline-flex;align-items:center">Ripristina da un backup</label>
+      <input type="file" id="imp" accept=".json,application/json" hidden>
+    </div>
+    <div id="copywrap" hidden><p class="hint">Il salvataggio del file non è riuscito. Può copiare il backup e incollarlo in una nota o in un'email a sé stessa:</p><pre id="copybox"></pre><button class="btn ghost small" id="copybtn">Copia</button></div>
+    <p class="hint">Il backup serve se cambia telefono, se cancella i dati del browser o se il telefono li elimina dopo un lungo periodo di inutilizzo. Lo conservi in un posto protetto (non in chat condivise).</p>
+  </div>
+  <div class="card info">
+    <h3>Come si usa</h3>
+    <p>Ogni sera, in 2 minuti, compili la pagina «Oggi». Anche una giornata compilata a metà va benissimo. Si salva da sola.</p>
+    <ul>
+      <li><b>Umore</b>: −3 molto giù · −2 giù · −1 un po' giù · 0 come sto di solito · +1 un po' su · +2 su · +3 molto su</li>
+      <li><b>Ore di sonno</b>: quante ore ha dormito la notte precedente (es. 6,5)</li>
+      <li><b>Sveglia</b>: a che ora si è alzata (es. 07:30)</li>
+      <li><b>Ore lavoro/studio</b>: ore totali della giornata</li>
+      <li><b>Irritabilità</b>: 0 per niente · 1 un po' · 2 parecchio · 3 molto</li>
+      <li><b>Sensazioni nel corpo</b>: dove, com'erano. Se non ce ne sono, lasci vuoto.</li>
+      <li><b>Note / eventi</b>: un evento o qualcosa che ha notato (esame, discussione, notte fuori, idee nuove…)</li>
+    </ul>
+    <h3>Privacy</h3>
+    <ul>
+      <li>Quello che scrive resta solo nella memoria del browser di questo telefono. L'app non ha account, non invia i dati a nessuno e non carica risorse esterne.</li>
+      <li>Nessuno, nemmeno la sua terapeuta, vede il diario finché non è lei a mostrarlo o a esportarlo.</li>
+      <li>Tenga il telefono protetto con un codice di sblocco.</li>
+      <li>Se cancella i dati di navigazione del browser, il diario si cancella: per questo c'è il backup.</li>
+    </ul>
+    <h3>Cancellare tutto</h3>
+    <div class="row" id="delrow"><button class="btn danger" id="del">Cancella tutti i dati da questo telefono</button></div>
+  </div>
+</section>
+</main>
+
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{min-height:62px;border:0;background:none;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button.on{color:var(--acc);font-weight:650}
+@media(min-width:700px){nav.tabs{max-width:640px;margin:0 auto;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0}}
+</style>
+<nav class="tabs" aria-label="Sezioni">
+  <button data-t="oggi" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"/></svg>Oggi</button>
+  <button data-t="cespa"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 19h4"/></svg>CESPA</button>
+  <button data-t="andamento"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M3 17l5-6 4 4 5-8 4 5"/></svg>Andamento</button>
+  <button data-t="seduta"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/></svg>Seduta</button>
+  <button data-t="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" d="M12 11v6M12 7v1"/></svg>Info</button>
+</nav>
+
+<script>
+{
+const K='diario-umore-ritmi-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GG=['dom','lun','mar','mer','gio','ven','sab'];
+const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const pad=n=>String(n).padStart(2,'0');
+const keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseKey=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const todayKey=()=>keyOf(new Date());
+const addDays=(k,n)=>{const d=parseKey(k);d.setDate(d.getDate()+n);return keyOf(d)};
+const fmtLong=k=>{const d=parseKey(k);return GG[d.getDay()]+' '+d.getDate()+' '+MESI[d.getMonth()]};
+const fmtShort=k=>{const d=parseKey(k);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
+const num=s=>{if(s==null||s==='')return null;const v=parseFloat(String(s).replace(',','.'));return isFinite(v)?v:null};
+const itNum=v=>v==null?'':String(v).replace('.',',');
+const MC={'-3':'var(--m-3)','-2':'var(--m-2)','-1':'var(--m-1)','0':'var(--m0)','1':'var(--m1)','2':'var(--m2)','3':'var(--m3)'};
+const MHEX={'-3':'#2f4b9a','-2':'#5a78c2','-1':'#9db1e0','0':'#bdbdbd','1':'#f0c35f','2':'#e6923a','3':'#cc5a24'};
+const sgn=v=>v>0?'+'+v:String(v).replace('-','−');
+
+let S={days:{},cespa:[],lastBackup:null};
+let storeOK=true;
+const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+try{const r=localStorage.getItem(K);if(r){const o=JSON.parse(r);S.days=o.days||{};S.cespa=o.cespa||[];S.lastBackup=o.lastBackup||null;S.lastSession=o.lastSession||null}}catch(e){storeOK=false}
+const persist=()=>{try{localStorage.setItem(K,JSON.stringify(S));return true}catch(e){storeOK=false;sysmsg();return false}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+function sysmsg(){
+  const box=$('sysmsg');let h='';
+  if(!storeOK)h+='<div class="msg warn">Questo browser non permette di salvare i dati (forse è in modalità privata/anonima). Apra l\'app in una finestra normale, altrimenti quanto scrive andrà perso.</div>';
+  const n=Object.keys(S.days).length+S.cespa.length;
+  const since=S.lastBackup?(Date.now()-new Date(S.lastBackup).getTime())/864e5:Infinity;
+  if(storeOK&&n>=5&&since>14)h+='<div class="msg warn">Sono passate più di due settimane '+(S.lastBackup?'dall\'ultimo backup':'senza un backup')+'. <a href="#" id="gobk" style="color:inherit;font-weight:600">Faccia un backup</a> per non rischiare di perdere il diario.</div>';
+  let noInst=false;try{noInst=localStorage.getItem(K+'-noinst')==='1'}catch(e){}
+  if(!standalone&&!noInst)h+='<div class="msg">Per usarlo al meglio, installi il diario come app sul telefono. <a href="#" id="goinst" style="color:inherit;font-weight:600">Come si fa</a> · <a href="#" id="xinst" style="color:inherit">Non ora</a></div>';
+  box.innerHTML=h;
+  const g=$('gobk');if(g)g.onclick=e=>{e.preventDefault();tab('info')};
+  const gi=$('goinst');if(gi)gi.onclick=e=>{e.preventDefault();tab('info')};
+  const xi=$('xinst');if(xi)xi.onclick=e=>{e.preventDefault();try{localStorage.setItem(K+'-noinst','1')}catch(_){}sysmsg()};
+  $('howinstall').hidden=standalone;
+  $('lastbk').textContent=S.lastBackup?'Ultimo backup: '+fmtShort(keyOf(new Date(S.lastBackup))):'Non ha ancora fatto un backup.';
+}
+
+/* tabs */
+function tab(t){
+  document.querySelectorAll('section[data-v]').forEach(s=>s.classList.toggle('on',s.dataset.v===t));
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  if(t==='andamento')renderTrend();
+  if(t==='cespa')renderCespa();
+  if(t==='seduta'){renderSeduta();$('markls').textContent='Segna la seduta di oggi'}
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+
+/* OGGI */
+let cur=todayKey();
+$('mood').innerHTML=[-3,-2,-1,0,1,2,3].map(v=>`<button type="button" data-v="${v}" style="--c:${MC[v]}" class="${v<=-2?'dk':''}" aria-label="Umore ${v}">${sgn(v)}</button>`).join('');
+$('irr').innerHTML=[0,1,2,3].map(v=>`<button type="button" data-v="${v}" aria-label="Irritabilità ${v}">${v}</button>`).join('');
+const day=()=>S.days[cur]||{};
+function loadDay(){
+  const d=day(),t=todayKey();
+  $('dlabel').textContent=(cur===t?'Oggi, ':cur===addDays(t,-1)?'Ieri, ':'')+fmtLong(cur);
+  $('dpick').value=cur;$('dpick').max=t;
+  $('next').disabled=cur>=t;
+  document.querySelectorAll('#mood button').forEach(b=>{const s=d.umore!=null&&+b.dataset.v===d.umore;b.classList.toggle('sel',s);b.setAttribute('aria-pressed',s)});
+  document.querySelectorAll('#irr button').forEach(b=>{const s=d.irr!=null&&+b.dataset.v===d.irr;b.classList.toggle('sel',s);b.setAttribute('aria-pressed',s)});
+  $('sonno').value=itNum(d.sonno);$('sveglia').value=d.sveglia||'';$('lavoro').value=itNum(d.lavoro);
+  $('sens').value=d.sens||'';$('note').value=d.note||'';
+  $('saved').textContent=d.ts?'Salvato '+new Date(d.ts).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+}
+function setField(f,v){
+  const d=Object.assign({},day());
+  if(v==null||v==='')delete d[f];else d[f]=v;
+  delete d.ts;
+  if(Object.keys(d).length){d.ts=Date.now();S.days[cur]=d}else delete S.days[cur];
+  if(persist())$('saved').textContent=S.days[cur]?'Salvato alle '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'';
+}
+$('mood').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;setField('umore',day().umore===v?null:v);loadDay()};
+$('irr').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;setField('irr',day().irr===v?null:v);loadDay()};
+function numField(id,f,max){
+  const el=$(id);
+  el.addEventListener('input',()=>{const v=num(el.value);if(el.value.trim()===''){setField(f,null);el.setCustomValidity('');return}
+    if(v==null||v<0||v>max){el.setCustomValidity('x');$('saved').textContent='Inserisca un numero tra 0 e '+max;return}
+    el.setCustomValidity('');setField(f,Math.round(v*4)/4)});
+}
+numField('sonno','sonno',24);numField('lavoro','lavoro',24);
+$('sveglia').addEventListener('change',()=>setField('sveglia',$('sveglia').value));
+['sens','note'].forEach(id=>$(id).addEventListener('input',()=>setField(id,$(id).value.trim()?$(id).value:null)));
+$('prev').onclick=()=>{cur=addDays(cur,-1);loadDay()};
+$('next').onclick=()=>{if(cur<todayKey()){cur=addDays(cur,1);loadDay()}};
+$('dpick').onchange=()=>{const v=$('dpick').value;if(v&&v<=todayKey()){cur=v;loadDay()}};
+
+/* CESPA */
+let editId=null;
+const nowLocal=()=>{const d=new Date();return keyOf(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+const CF=[['c_cont','contesto','Contesto'],['c_emo','emozione','Emozione'],['c_sens','sensazioni','Sensazioni'],['c_pens','pensieri','Pensieri'],['c_az','azioni','Azioni']];
+function resetCform(){editId=null;$('c_when').value=nowLocal();CF.forEach(([id])=>$(id).value='');$('c_save').textContent='Salva scheda';$('c_cancel').hidden=true}
+$('cform').addEventListener('submit',e=>{
+  e.preventDefault();
+  const rec={id:editId||String(Date.now()),when:$('c_when').value||nowLocal()};
+  CF.forEach(([id,f])=>rec[f]=$(id).value.trim());
+  if(!CF.some(([,f])=>rec[f])){$('c_save').textContent='Scriva almeno un campo';setTimeout(()=>$('c_save').textContent=editId?'Salva modifiche':'Salva scheda',1800);return}
+  const i=S.cespa.findIndex(r=>r.id===rec.id);
+  if(i>=0)S.cespa[i]=rec;else S.cespa.push(rec);
+  persist();resetCform();renderCespa();
+});
+$('c_cancel').onclick=()=>{resetCform()};
+function fmtWhen(w){const [k,t]=w.split('T');return fmtLong(k)+(t?' · '+t:'')}
+let pendingDel=null;
+function renderCespa(){
+  const L=[...S.cespa].sort((a,b)=>b.when.localeCompare(a.when));
+  $('clist').innerHTML=L.length?L.map(r=>`<li><div class="when">${esc(fmtWhen(r.when))}</div><dl>${CF.map(([,f,l])=>r[f]?`<dt>${l}</dt><dd>${esc(r[f])}</dd>`:'').join('')}</dl>
+  <div class="row"><button class="btn ghost small" data-ed="${esc(r.id)}">Modifica</button>${pendingDel===r.id?`<button class="btn danger small" data-rm="${esc(r.id)}">Sì, elimina</button><button class="btn ghost small" data-no="1">No</button>`:`<button class="btn ghost small" data-del="${esc(r.id)}">Elimina</button>`}</div></li>`).join(''):'<li class="hint">Nessuna scheda ancora.</li>';
+}
+$('clist').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ed){const r=S.cespa.find(x=>x.id===b.dataset.ed);if(!r)return;editId=r.id;$('c_when').value=r.when;CF.forEach(([id,f])=>$(id).value=r[f]||'');$('c_save').textContent='Salva modifiche';$('c_cancel').hidden=false;$('cform').scrollIntoView({behavior:'smooth'})}
+  else if(b.dataset.del){pendingDel=b.dataset.del;renderCespa()}
+  else if(b.dataset.rm){S.cespa=S.cespa.filter(x=>x.id!==b.dataset.rm);pendingDel=null;persist();renderCespa()}
+  else if(b.dataset.no){pendingDel=null;renderCespa()}
+};
+
+/* ANDAMENTO */
+let range=30;
+$('range').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.r;document.querySelectorAll('#range button').forEach(x=>x.classList.toggle('sel',x===b));renderTrend()};
+const keysRange=()=>{const t=todayKey(),a=[];for(let i=range-1;i>=0;i--)a.push(addDays(t,-i));return a};
+const svg=$('chart');
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const ks=keysRange(),n=ks.length,narrow=W<520;
+  const L=narrow?26:34,R=8,top=18,mH=Math.round(H*.56),gap=34,sTop=top+mH+gap,sH=H-sTop-22;
+  const step=(W-L-R)/n,bw=Math.max(2,Math.min(22,step*.68));
+  const mid=top+mH/2,u=mH/6;
+  const css=getComputedStyle(document.body),ink=css.color,line=getComputedStyle(document.documentElement).getPropertyValue('--line')||'#ccc',mute='currentColor';
+  let s=`<g font-size="11" fill="${ink}" opacity=".7"><text x="${L}" y="11">Umore</text><text x="${L}" y="${sTop-10}">Ore di sonno</text></g>`;
+  [-3,0,3].forEach(v=>{const y=mid-v*u;s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${ink}" stroke-opacity="${v===0?.45:.12}"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="${ink}" opacity=".7">${sgn(v)}</text>`});
+  [0,6,12].forEach(v=>{const y=sTop+sH-v/12*sH;s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="${ink}" stroke-opacity="${v===0?.35:.12}"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="${ink}" opacity=".7">${v}</text>`});
+  const every=n<=14?(narrow?2:1):n<=30?(narrow?7:3):14;
+  ks.forEach((k,i)=>{
+    const d=S.days[k]||{},cx=L+step*i+step/2;
+    if(d.umore!=null){const v=d.umore,h=Math.max(Math.abs(v)*u,3),y=v>=0?mid-h:mid;s+=`<rect x="${cx-bw/2}" y="${v===0?mid-1.5:y}" width="${bw}" height="${v===0?3:h}" rx="${Math.min(3,bw/3)}" fill="${MHEX[v]}"><title>${fmtShort(k)}: umore ${sgn(v)}</title></rect>`}
+    if(d.sonno!=null){const v=Math.min(d.sonno,12),h=v/12*sH;s+=`<rect x="${cx-bw/2}" y="${sTop+sH-h}" width="${bw}" height="${h}" rx="${Math.min(3,bw/3)}" fill="${ink}" fill-opacity=".55"><title>${fmtShort(k)}: ${itNum(d.sonno)} ore</title></rect>`}
+    if((n-1-i)%every===0){const dd=parseKey(k);s+=`<text x="${cx}" y="${H-6}" text-anchor="middle" font-size="11" fill="${ink}" opacity=".7">${dd.getDate()}/${dd.getMonth()+1}</text>`}
+  });
+  svg.innerHTML=s;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+function renderTrend(){
+  draw();
+  const ks=keysRange(),f=ks.filter(k=>S.days[k]);
+  const sl=f.map(k=>S.days[k].sonno).filter(v=>v!=null);
+  const md=f.map(k=>S.days[k].umore).filter(v=>v!=null);
+  const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length):null;
+  const as=avg(sl),am=avg(md);
+  $('stats').innerHTML=`<div><b>${f.length}/${ks.length}</b><span>giorni compilati</span></div><div><b>${as==null?'–':itNum(as.toFixed(1))}</b><span>ore di sonno in media</span></div><div><b>${am==null?'–':sgn(+am.toFixed(1)).replace('.',',')}</b><span>umore medio</span></div>`;
+  const all=Object.keys(S.days).filter(k=>ks.includes(k)).sort().reverse();
+  $('days').innerHTML=all.length?all.map(k=>{const d=S.days[k],m=d.umore;
+    const meta=[d.sonno!=null?'sonno '+itNum(d.sonno)+' h':'',d.sveglia?'sveglia '+d.sveglia:'',d.lavoro!=null?'lavoro '+itNum(d.lavoro)+' h':'',d.irr!=null?'irritabilità '+d.irr:''].filter(Boolean).join(' · ');
+    return `<li data-k="${k}"><div class="chip ${m==null?'none':m<=-2?'dk':''}" style="--c:${m==null?'':MC[m]}">${m==null?'–':sgn(m)}</div><div><strong>${fmtLong(k)}</strong><div class="meta">${esc(meta)}</div>${d.sens?`<div class="tx">Corpo: ${esc(d.sens)}</div>`:''}${d.note?`<div class="tx">${esc(d.note)}</div>`:''}</div></li>`}).join(''):'<li class="hint" style="cursor:default;display:block">Nessun giorno compilato in questo periodo.</li>';
+}
+$('days').onclick=e=>{const li=e.target.closest('li[data-k]');if(!li)return;cur=li.dataset.k;loadDay();tab('oggi')};
+
+/* SEDUTA */
+const toMin=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
+function renderSeduta(){
+  const t=todayKey();let from=S.lastSession||addDays(t,-7);if(from>t)from=t;if(from<addDays(t,-120))from=addDays(t,-120);
+  $('ls').value=from;$('ls').max=t;
+  const ks=[];for(let k=from;k<=t;k=addDays(k,1))ks.push(k);
+  const n=ks.length,showNum=n<=21;
+  $('strip').style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;
+  $('strip').innerHTML=ks.map(k=>{const d=S.days[k]||{},m=d.umore,dd=parseKey(k);
+    return `<div class="c" title="${fmtShort(k)}"><span>${showNum?GG[dd.getDay()].slice(0,1).toUpperCase():''}</span><div class="m ${m==null?'none':m<=-2?'dk':''}" style="--c:${m==null?'':MC[m]}">${m==null?'':showNum?sgn(m):''}</div><span class="s">${showNum&&d.sonno!=null?itNum(d.sonno):''}</span><span>${showNum||dd.getDate()===1||k===from||k===t?dd.getDate():''}</span></div>`}).join('');
+  const D=ks.filter(k=>S.days[k]).map(k=>[k,S.days[k]]);
+  const md=D.filter(([,d])=>d.umore!=null).map(([,d])=>d.umore);
+  const sl=D.filter(([,d])=>d.sonno!=null);
+  const sv=D.filter(([,d])=>d.sveglia);
+  const lv=D.filter(([,d])=>d.lavoro!=null).map(([,d])=>d.lavoro);
+  const ir=D.filter(([,d])=>d.irr!=null);
+  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const f1=v=>itNum(Math.round(v*10)/10);
+  const dshort=k=>{const d=parseKey(k);return GG[d.getDay()]+' '+d.getDate()};
+  const rows=[['Giorni compilati',D.length+' su '+n]];
+  if(md.length){const g=md.filter(v=>v<0).length,z=md.filter(v=>v===0).length,s=md.filter(v=>v>0).length;
+    rows.push(['Umore',`${g} giorni giù · ${z} come al solito · ${s} su<br><span class="hint">da ${sgn(Math.min(...md))} a ${sgn(Math.max(...md))}</span>`])}
+  if(sl.length){const v=sl.map(([,d])=>d.sonno),mn=sl.reduce((a,b)=>b[1].sonno<a[1].sonno?b:a),mx=sl.reduce((a,b)=>b[1].sonno>a[1].sonno?b:a);
+    rows.push(['Sonno',`media ${f1(avg(v))} h<br><span class="hint">minimo ${itNum(mn[1].sonno)} h (${dshort(mn[0])}) · massimo ${itNum(mx[1].sonno)} h (${dshort(mx[0])})</span>`])}
+  if(sv.length){const s=[...sv].sort((a,b)=>toMin(a[1].sveglia)-toMin(b[1].sveglia));
+    rows.push(['Sveglia',`dalle ${esc(s[0][1].sveglia)} alle ${esc(s[s.length-1][1].sveglia)}`])}
+  if(lv.length)rows.push(['Lavoro/studio',`media ${f1(avg(lv))} h al giorno · massimo ${itNum(Math.max(...lv))} h`]);
+  if(ir.length){const hi=ir.filter(([,d])=>d.irr>=2);rows.push(['Irritabilità',hi.length?`parecchia o molta in ${hi.length} giorni (${hi.map(([k])=>dshort(k)).join(', ')})`:'mai oltre «un po\''+'»'])}
+  $('kv').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  const nt=D.filter(([,d])=>d.sens||d.note);
+  $('snotes').innerHTML=nt.length?nt.map(([k,d])=>`<li><b>${dshort(k)}</b>${d.umore!=null?' ('+sgn(d.umore)+')':''}: ${d.sens?'<i>corpo:</i> '+esc(d.sens)+(d.note?' · ':''):''}${esc(d.note||'')}</li>`).join(''):'<li class="hint">Nessuna nota nel periodo.</li>';
+  const cs=S.cespa.filter(r=>{const k=r.when.split('T')[0];return k>=from&&k<=t}).sort((a,b)=>a.when.localeCompare(b.when));
+  $('scespa').innerHTML=cs.length?cs.map(r=>`<li><b>${esc(fmtWhen(r.when))}</b>${r.emozione?' · '+esc(r.emozione):''}${r.contesto?'<br><span class="hint">'+esc(r.contesto)+'</span>':''}</li>`).join(''):'<li class="hint">Nessuna scheda nel periodo.</li>';
+}
+$('ls').onchange=()=>{const v=$('ls').value;if(v&&v<=todayKey()){S.lastSession=v;persist();renderSeduta()}};
+$('markls').onclick=()=>{S.lastSession=todayKey();persist();renderSeduta();$('markls').textContent='Fatto'};
+
+/* BACKUP */
+const stamp=()=>todayKey();
+async function saveFile(name,text,mime){
+  try{const file=new File([text],name,{type:mime});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return true}
+  }catch(e){if(e&&e.name==='AbortError')return false}
+  {try{const b=new Blob([text],{type:mime}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);return true}catch(e){}}
+  $('copybox').textContent=text;$('copywrap').hidden=false;return false;
+}
+$('bk').onclick=async()=>{
+  const data=JSON.stringify({app:'diario-umore-ritmi',versione:1,esportato:new Date().toISOString(),days:S.days,cespa:S.cespa},null,1);
+  if(await saveFile('Diario umore backup '+stamp()+'.json',data,'application/json')){S.lastBackup=new Date().toISOString();persist();sysmsg()}
+};
+const csvCell=v=>{v=v==null?'':String(v);return /[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+$('csv').onclick=async()=>{
+  const rows=[['Data','Giorno','Umore (-3/+3)','Ore di sonno','Sveglia','Ore lavoro/studio','Irritabilità (0-3)','Sensazioni somatiche','Note / eventi']];
+  Object.keys(S.days).sort().forEach(k=>{const d=S.days[k];rows.push([fmtShort(k),GG[parseKey(k).getDay()],d.umore??'',itNum(d.sonno),d.sveglia||'',itNum(d.lavoro),d.irr??'',d.sens||'',d.note||''])});
+  rows.push([]);rows.push(['CESPA']);rows.push(['Data e ora','Contesto','Emozione','Sensazioni (corpo)','Pensieri','Azioni']);
+  [...S.cespa].sort((a,b)=>a.when.localeCompare(b.when)).forEach(r=>{const [k,t]=r.when.split('T');rows.push([fmtShort(k)+(t?' '+t:''),r.contesto,r.emozione,r.sensazioni,r.pensieri,r.azioni])});
+  await saveFile('Diario umore '+stamp()+'.csv','﻿'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n'),'text/csv');
+};
+$('copybtn').onclick=async()=>{try{await navigator.clipboard.writeText($('copybox').textContent);$('copybtn').textContent='Copiato'}catch(e){$('copybtn').textContent='Selezioni il testo e lo copi a mano'}};
+$('imp').onchange=async()=>{
+  const f=$('imp').files[0];if(!f)return;
+  try{const o=JSON.parse(await f.text());if(o.app!=='diario-umore-ritmi'||typeof o.days!=='object')throw 0;
+    let nd=0,nc=0;
+    for(const k of Object.keys(o.days)){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&!S.days[k]){S.days[k]=o.days[k];nd++}}
+    const ids=new Set(S.cespa.map(r=>r.id));(o.cespa||[]).forEach(r=>{if(r&&r.id&&!ids.has(r.id)){S.cespa.push(r);nc++}});
+    persist();loadDay();sysmsg();
+    $('sysmsg').insertAdjacentHTML('afterbegin',`<div class="msg">Backup ripristinato: ${nd} giorni e ${nc} schede CESPA aggiunti (i giorni già presenti non sono stati sovrascritti).</div>`);tab('oggi');
+  }catch(e){$('sysmsg').innerHTML='<div class="msg warn">Questo file non sembra un backup del diario.</div>';tab('oggi')}
+  $('imp').value='';
+};
+function delUI(confirming){
+  $('delrow').innerHTML=confirming?'<span style="flex-basis:100%">Sicura? Il diario e le schede CESPA verranno cancellati da questo telefono. Se non ha un backup, non si potranno recuperare.</span><button class="btn danger" id="delyes">Sì, cancella tutto</button><button class="btn ghost" id="delno">Annulla</button>':'<button class="btn danger" id="del">Cancella tutti i dati da questo telefono</button>';
+  if(confirming){$('delyes').onclick=()=>{S={days:{},cespa:[],lastBackup:null};try{localStorage.removeItem(K)}catch(e){}loadDay();sysmsg();delUI(false)};$('delno').onclick=()=>delUI(false)}
+  else $('del').onclick=()=>delUI(true);
+}
+delUI(false);
+
+resetCform();loadDay();sysmsg();
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur>todayKey()){cur=todayKey();loadDay()}});
+}
+</script>
+</body>
+</html>
